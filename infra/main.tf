@@ -184,14 +184,14 @@ resource "aws_apigatewayv2_stage" "default" {
 
   # Throttling mais restrito nas rotas de autenticação (anti brute-force gratuito)
   route_settings {
-    route_key                = "POST /auth/login"
+    route_key                = aws_apigatewayv2_route.auth_login.route_key
     detailed_metrics_enabled = false
     throttling_burst_limit   = 10
     throttling_rate_limit    = 5
   }
 
   route_settings {
-    route_key                = "POST /auth/refresh"
+    route_key                = aws_apigatewayv2_route.auth_refresh.route_key
     detailed_metrics_enabled = false
     throttling_burst_limit   = 10
     throttling_rate_limit    = 5
