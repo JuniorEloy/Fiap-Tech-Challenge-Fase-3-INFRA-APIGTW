@@ -1,0 +1,56 @@
+name: API Gateway HTTP v2 - Terraform CI/CD
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+
+env:
+  AWS_REGION: us-east-1
+  S3_STATE_BUCKET: amzn-s3-terraform-backend-891377298098-us-east-1-an
+
+jobs:
+  terraform:
+    name: Terraform Validate, Plan & Apply
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v7
+
+      - name: Configurar credenciais AWS (Learner Lab)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+
+      - name: Garantir Bucket S3 de State
+        run: |
+          aws s3api head-bucket --bucket ${{ env.S3_STATE_BUCKET }} 2>/dev/null || \
+          aws s3 mb s3://${{ env.S3_STATE_BUCKET }} --region ${{ env.AWS_REGION }}
+
+      - name: Terraform Format, Init, Validate & Plan
+        working-directory: ./infra
+        env:
+          TF_VAR_eks_backend_url: ${{ vars.EKS_BACKEND_URL != '' && vars.EKS_BACKEND_URL || 'http://eks-backend.example.com:30080' }}
+        run: |
+          terraform fmt -check
+          terraform init
+          terraform validate
+          terraform plan -no-color
+
+      - name: Terraform Apply (Merge em main ou staging)
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
+        working-directory: ./infra
+        env:
+          TF_VAR_eks_backend_url: ${{ vars.EKS_BACKEND_URL != '' && vars.EKS_BACKEND_URL || 'http://eks-backend.example.com:30080' }}
+        run: terraform apply -auto-approve
