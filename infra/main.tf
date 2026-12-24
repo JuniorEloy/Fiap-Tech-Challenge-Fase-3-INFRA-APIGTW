@@ -25,6 +25,18 @@ data "aws_lambda_function" "authorizer" {
   function_name = data.aws_ssm_parameter.lambda_authorizer_arn.value
 }
 
+data "aws_ssm_parameter" "eks_backend_url" {
+  count = var.eks_backend_url == "" ? 1 : 0
+  name  = "/${var.project_name}/eks/backend_url"
+}
+
+locals {
+  eks_backend_url = trimsuffix(
+    var.eks_backend_url != "" ? var.eks_backend_url : data.aws_ssm_parameter.eks_backend_url[0].value,
+    "/"
+  )
+}
+
 # ------------------------------------------------------------------------------
 # 2. API Gateway HTTP API (v2) — ~70% mais barato que REST API e com TLS nativo
 # ------------------------------------------------------------------------------
@@ -79,13 +91,14 @@ resource "aws_apigatewayv2_integration" "eks" {
   api_id               = aws_apigatewayv2_api.main.id
   integration_type     = "HTTP_PROXY"
   integration_method   = "ANY"
-  integration_uri      = var.eks_backend_url
+  integration_uri      = local.eks_backend_url
   timeout_milliseconds = 29000
 
   # Sobrescreve headers com o contexto validado pela Lambda Authorizer (evita spoofing)
   request_parameters = {
-    "overwrite:header.X-User-Id"   = "$context.authorizer.user_id"
-    "overwrite:header.X-User-Role" = "$context.authorizer.role"
+    "overwrite:path"               = "$request.path"
+    "overwrite:header.X-User-Id"   = "$context.authorizer.lambda.user_id"
+    "overwrite:header.X-User-Role" = "$context.authorizer.lambda.role"
   }
 }
 
@@ -93,12 +106,12 @@ resource "aws_apigatewayv2_integration" "eks_root" {
   api_id               = aws_apigatewayv2_api.main.id
   integration_type     = "HTTP_PROXY"
   integration_method   = "ANY"
-  integration_uri      = var.eks_backend_url
+  integration_uri      = "${local.eks_backend_url}/"
   timeout_milliseconds = 29000
 
   request_parameters = {
-    "overwrite:header.X-User-Id"   = "$context.authorizer.user_id"
-    "overwrite:header.X-User-Role" = "$context.authorizer.role"
+    "overwrite:header.X-User-Id"   = "$context.authorizer.lambda.user_id"
+    "overwrite:header.X-User-Role" = "$context.authorizer.lambda.role"
   }
 }
 
@@ -184,14 +197,14 @@ resource "aws_apigatewayv2_stage" "default" {
 
   # Throttling mais restrito nas rotas de autenticação (anti brute-force gratuito)
   route_settings {
-    route_key                = aws_apigatewayv2_route.auth_login.route_key
+    route_key                = "POST /auth/login"
     detailed_metrics_enabled = false
     throttling_burst_limit   = 10
     throttling_rate_limit    = 5
   }
 
   route_settings {
-    route_key                = aws_apigatewayv2_route.auth_refresh.route_key
+    route_key                = "POST /auth/refresh"
     detailed_metrics_enabled = false
     throttling_burst_limit   = 10
     throttling_rate_limit    = 5

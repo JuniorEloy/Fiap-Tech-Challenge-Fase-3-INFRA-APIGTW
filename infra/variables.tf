@@ -11,13 +11,13 @@ variable "project_name" {
 }
 
 variable "eks_backend_url" {
-  description = "URL base do serviço no EKS (ex.: http://<EC2_PUBLIC_IP>:30080 para NodePort gratuito ou http://<ELB_DNS> para LoadBalancer)"
+  description = "Opcional: sobrescreve a URL base do EKS (quando vazio, lê automaticamente de /<project_name>/eks/backend_url no SSM)"
   type        = string
-  default     = "http://eks-backend.example.com:30080"
+  default     = ""
 
   validation {
-    condition     = can(regex("^https?://[^/]+$", var.eks_backend_url))
-    error_message = "eks_backend_url deve começar com http:// ou https:// e não deve terminar com barra (/)."
+    condition     = var.eks_backend_url == "" || can(regex("^https?://[^/]+$", var.eks_backend_url))
+    error_message = "eks_backend_url deve estar vazio ou começar com http:// / https:// sem barra (/) no final."
   }
 }
 
