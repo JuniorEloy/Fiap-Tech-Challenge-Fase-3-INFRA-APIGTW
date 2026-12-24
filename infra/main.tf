@@ -79,7 +79,7 @@ resource "aws_apigatewayv2_integration" "eks" {
   api_id               = aws_apigatewayv2_api.main.id
   integration_type     = "HTTP_PROXY"
   integration_method   = "ANY"
-  integration_uri      = "${var.eks_backend_url}/{proxy}"
+  integration_uri      = var.eks_backend_url
   timeout_milliseconds = 29000
 
   # Sobrescreve headers com o contexto validado pela Lambda Authorizer (evita spoofing)
@@ -93,7 +93,7 @@ resource "aws_apigatewayv2_integration" "eks_root" {
   api_id               = aws_apigatewayv2_api.main.id
   integration_type     = "HTTP_PROXY"
   integration_method   = "ANY"
-  integration_uri      = "${var.eks_backend_url}/"
+  integration_uri      = var.eks_backend_url
   timeout_milliseconds = 29000
 
   request_parameters = {
