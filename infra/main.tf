@@ -188,6 +188,13 @@ resource "aws_apigatewayv2_stage" "default" {
   name        = "$default"
   auto_deploy = true
 
+  depends_on = [
+    aws_apigatewayv2_route.auth_login,
+    aws_apigatewayv2_route.auth_refresh,
+    aws_apigatewayv2_route.eks_proxy,
+    aws_apigatewayv2_route.eks_root,
+  ]
+
   # Proteção gratuita contra abuso/picos e sem detailed_metrics pago
   default_route_settings {
     detailed_metrics_enabled = false
