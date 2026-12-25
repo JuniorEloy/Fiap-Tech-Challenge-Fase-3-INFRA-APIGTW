@@ -41,7 +41,7 @@ jobs:
       - name: Terraform Format, Init, Validate & Plan
         working-directory: ./infra
         env:
-          TF_VAR_eks_backend_url: ${{ vars.EKS_BACKEND_URL != '' && vars.EKS_BACKEND_URL || 'http://eks-backend.example.com:30080' }}
+          TF_VAR_eks_backend_url: ${{ vars.EKS_BACKEND_URL }}
         run: |
           terraform fmt -check
           terraform init
@@ -52,5 +52,5 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
         working-directory: ./infra
         env:
-          TF_VAR_eks_backend_url: ${{ vars.EKS_BACKEND_URL != '' && vars.EKS_BACKEND_URL || 'http://eks-backend.example.com:30080' }}
+          TF_VAR_eks_backend_url: ${{ vars.EKS_BACKEND_URL }}
         run: terraform apply -auto-approve
